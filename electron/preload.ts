@@ -1,4 +1,4 @@
-const { ipcRenderer, contextBridge } = require('electron');
+import {contextBridge, ipcRenderer} from 'electron';
 
 /*  Preload script before electron renderer process launches
 
@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld('filesys', {
     saveCSVFile: (file: string) => ipcRenderer.invoke('saveCSVFile', file),
     saveBackup: (jsonfile: string, filename: string) => ipcRenderer.invoke('saveBackup', jsonfile, filename),
     loadBackup: () => ipcRenderer.invoke('loadBackup'),
+    loadSettings: () => ipcRenderer.invoke('loadSettings'),
+    saveSettings: (jsonfile: string) => ipcRenderer.invoke('saveSettings', jsonfile),
     savePlayerFile: (jsonfile: string) => ipcRenderer.invoke("savePlayerFile", jsonfile),
     loadPlayerFile: () => ipcRenderer.invoke('loadPlayerFile')
 });

@@ -10,20 +10,75 @@
     font-size: 32px;
 }
 
+.player-search {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 0;
+}
+
+.player-search label {
+    font-weight: 500;
+}
+
+.player-search input {
+    width: 280px;
+    padding: 8px;
+    font: inherit;
+}
+
+.player-sort-controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin: 0 0 12px;
+}
+
+.player-sort-button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+    height: auto;
+    min-width: max-content;
+    margin: 0;
+    padding: 6px 12px;
+    border: 1px solid var(--theme-primary, #660099);
+    border-radius: 3px;
+    background-color: white;
+    color: var(--theme-primary, #660099);
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.player-sort-icon {
+    width: 24px;
+    height: 24px;
+    flex: 0 0 auto;
+}
+
+.player-sort-button.selected {
+    background-color: var(--theme-primary, #660099);
+    color: white;
+}
+
 .row-spacer {
     width: 80px;
     height: 20px;
 }
 
 #back-btn {
-    background-color: #660099;
+    background-color: var(--theme-primary, #660099);
     color: white;
     font-size: 24px;
     width: 80px;
 }
 
 #new-pl-btn {
-    background-color: #660099;
+    background-color: var(--theme-primary, #660099);
     color: white;
     font-size: 20px;
     width: 140px;

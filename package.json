@@ -8,32 +8,23 @@
   "license": "GPL-3.0-or-later",
   "private": true,
   "dependencies": {
-    "@testing-library/jest-dom": "^5.15.0",
-    "@testing-library/react": "^12.1.2",
-    "@testing-library/user-event": "^13.5.0",
-    "@types/electron-devtools-installer": "^2.2.0",
-    "@types/jest": "^27.0.2",
-    "@types/react": "^17.0.35",
-    "@types/react-dom": "^17.0.11",
-    "electron-devtools-installer": "^3.2.0",
-    "electron-reload": "^1.5.0",
-    "immutability-helper": "^3.1.1",
-    "react": "^17.0.2",
-    "react-beautiful-dnd": "^13.1.0",
-    "react-dom": "^17.0.2",
-    "react-router-dom": "^6.3.0",
-    "react-scripts": "^5.0.1",
-    "web-vitals": "^2.1.2"
+    "@hello-pangea/dnd": "^18.0.1",
+    "immutability-helper": "^3.1.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-icons": "^5.7.0",
+    "react-router-dom": "^7.18.8"
   },
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "react-scripts test",
+    "start": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run --passWithNoTests",
+    "lint": "eslint .",
     "postinstall": "electron-builder install-app-deps",
-    "electron:dev": "concurrently \"cross-env BROWSER=none yarn start --no-lazy\" \"wait-on http://127.0.0.1:3000 && tsc -p electron -w\" \"wait-on http://127.0.0.1:3000 && tsc -p electron && electron . --inspect=5858 --remote-debugging-port=9223\"",
-    "electron:build": "yarn build && tsc -p electron && electron-builder",
-    "electron:dist": "yarn build && tsc -p electron && electron-builder",
-    "eject": "react-scripts eject"
+    "electron:dev": "concurrently \"npm start\" \"tsc -p electron --watch\" \"wait-on http://127.0.0.1:3000 build/electron/main.js && electronmon . --inspect=5858 --remote-debugging-port=9223\"",
+    "dev": "concurrently \"npm start\" \"tsc -p electron --watch\" \"wait-on http://127.0.0.1:3000 build/electron/main.js && electronmon . --inspect=5858 --remote-debugging-port=9223\"",
+    "electron:build": "npm run build && tsc -p electron && electron-builder",
+    "electron:dist": "npm run build && tsc -p electron && electron-builder"
   },
   "build": {
     "productName": "UMCSC League",
@@ -55,35 +46,29 @@
     },
     "icon": "icon.png"
   },
-  "eslintConfig": {
-    "extends": [
-      "react-app",
-      "react-app/jest"
-    ]
-  },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
-  },
   "devDependencies": {
-    "@types/node": "^17.0.15",
-    "@types/react-beautiful-dnd": "^13.1.2",
-    "@typescript-eslint/eslint-plugin": "^5.19.0",
-    "@typescript-eslint/parser": "^5.19.0",
-    "concurrently": "^7.0.0",
-    "cross-env": "^7.0.3",
-    "electron": "^16.0.0",
-    "electron-builder": "^22.5.1",
-    "eslint": "^8.13.0",
-    "typescript": "^4.6.3",
-    "wait-on": "^6.0.0"
+    "@eslint/js": "^10.0.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/node": "^26.6.12",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
+    "@typescript-eslint/parser": "^8.77.0",
+    "concurrently": "^10.1.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "electronmon": "^2.0.4",
+    "eslint": "^10.17.0",
+    "typescript": "^6.0.3",
+    "wait-on": "^9.5.1",
+    "vite": "^8.4.5",
+    "@vitejs/plugin-react": "^6.4.0",
+    "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "minimatch@>=7": "^11.0.22",
+    "semver@^7": "^7.8.6",
+    "tar@^7": "^8.1.12"
   }
 }

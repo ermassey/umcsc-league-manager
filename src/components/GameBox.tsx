@@ -1,16 +1,26 @@
 import React from 'react';
 import Game from "../logic/Game"
+import {FaPlay, FaStop} from "react-icons/fa";
 import "../styles/GameBox.css"
 
+export const GAME_PROGRESS_ANIMATION_DURATION_MS = 1500;
 
 const AUTOFILL = true;
+
+type GameBoxStyle = React.CSSProperties & {
+    "--game-progress-animation-delay"?: string;
+}
 
 type GameBoxProps = {
     game: Game;
     active: boolean
+    readOnly: boolean
+    tableNumber?: number
+    progressAnimationDelay?: string
     callbacks: {
-        scoreChanged: Function;
-        cardClick: Function;
+        scoreChanged: (roundNo: number, gameNo: number, upperScore?: number | null, lowerScore?: number | null) => void;
+        progressChanged: (roundNo: number, gameNo: number, isPlaying: boolean) => void;
+        cardClick: (roundNo: number, gameNo: number) => void;
     }
 }
 
@@ -22,6 +32,7 @@ class GameBox extends React.Component<GameBoxProps> {
         this.setWinner();
         this.onClick = this.onClick.bind(this);
         this.onScoreChange = this.onScoreChange.bind(this);
+        this.onProgressToggle = this.onProgressToggle.bind(this);
         
     }
 
@@ -44,12 +55,27 @@ class GameBox extends React.Component<GameBoxProps> {
      * Makes the callback to cardClick to clear any currently selected game box (including
      * this card if it is already selected)
      */
-    onClick(event: React.MouseEvent<HTMLInputElement>) {
+    onClick(event: React.MouseEvent<HTMLDivElement>) {
+        if (this.props.readOnly) {
+            return;
+        }
         if ((event.target as HTMLBodyElement).className === "scoreinput") {
            event.stopPropagation(); // Prevent event if clicking on textbox
         } else {
             this.props.callbacks.cardClick(this.props.game.round-1, this.props.game.gameno-1)
         }
+    }
+
+    onProgressToggle(event: React.MouseEvent<HTMLButtonElement>) {
+        event.stopPropagation();
+        if (this.props.readOnly || this.props.game.isFinished()) {
+            return;
+        }
+        this.props.callbacks.progressChanged(
+            this.props.game.round - 1,
+            this.props.game.gameno - 1,
+            !this.props.game.isPlaying
+        );
     }
 
     /**
@@ -59,6 +85,9 @@ class GameBox extends React.Component<GameBoxProps> {
      * with the new value.
      */
     onScoreChange(event: React.FormEvent<HTMLInputElement>) {
+        if (this.props.readOnly) {
+            return;
+        }
         const newValue = event.currentTarget.value === "" ? null : parseInt(event.currentTarget.value);
         const otherValue = newValue === 0 ? 1 : 0;
 
@@ -104,7 +133,7 @@ class GameBox extends React.Component<GameBoxProps> {
      * Dynamically changes the classes depending on the state and winner to show/hide
      * the scores/inputs and the names in bold
      */
-    renderGridboxRight() {
+    renderPlayerRows() {
         var nameclass:[string, string] = ["name", "name"];
         var scoreclass:[string, string] = ["score hidden", "score hidden"];
         var inputclass:[string, string] = ["scoreinput hidden", "scoreinput hidden"];
@@ -117,21 +146,23 @@ class GameBox extends React.Component<GameBoxProps> {
             scoreclass = ["score", "score winner"]
         }
 
-        if(this.props.active) {
+        if(this.props.active && !this.props.readOnly) {
             nameclass = ["name winner", "name winner"]
             scoreclass = ["score hidden", "score hidden"];
             inputclass = ["scoreinput", "scoreinput"];
         }
 
         return (
-            <div className="gridbox-right">
+            <div className="game-card-players">
                 <div className="gridbox-row">
                     <span className={nameclass[0]}>{this.props.game.players[0].name}</span>
                     <span className={scoreclass[0]}>{this.props.game.scores[0]}</span>
                     <input type="text" 
                     className={inputclass[0]}
+                    aria-label={`${this.props.game.players[0].name} score`}
                     name="upper"
                     value={this.props.game.scores[0] === null ? "" : this.props.game.scores[0]}
+                    disabled={this.props.readOnly}
                     onKeyPress={this.onScoreKeyPress}
                     onChange={this.onScoreChange}/>
                 </div>
@@ -140,8 +171,10 @@ class GameBox extends React.Component<GameBoxProps> {
                     <span className={scoreclass[1]}>{this.props.game.scores[1]}</span>
                     <input type="text" 
                     className={inputclass[1]}
+                    aria-label={`${this.props.game.players[1].name} score`}
                     name="lower"
                     value={this.props.game.scores[1] === null ? "" : this.props.game.scores[1]}
+                    disabled={this.props.readOnly}
                     onKeyPress={this.onScoreKeyPress}
                     onChange={this.onScoreChange}/>
                 </div>
@@ -151,12 +184,48 @@ class GameBox extends React.Component<GameBoxProps> {
     }
     render () {
         this.setWinner();
+        const isCompleted = this.props.game.isFinished();
+        const statusClass = isCompleted
+            ? " completed"
+            : this.props.game.isPlaying
+                ? " in-progress"
+                : "";
+        const progressAction = this.props.game.isPlaying
+                ? "Stop marking this match as in progress"
+                : "Mark this match as in progress";
+        const ProgressIcon = this.props.game.isPlaying ? FaStop : FaPlay;
+        const style: GameBoxStyle = {};
+        if (this.props.progressAnimationDelay !== undefined) {
+            style["--game-progress-animation-delay"] = this.props.progressAnimationDelay;
+        }
         return (
-            <div className={"gridbox" + (this.props.game.isPlaying ? " playing" : "")} onClick={this.onClick}>
-                <div className="gridbox-left">
-                    <div className="gridbox-gameno">{this.props.game.round}<br/>·<br/>{this.props.game.gameno}</div>
+            <div className={"gridbox game-card" + statusClass} style={style} onClick={this.onClick}>
+                <div className="game-card-topline">
+                    <span className="game-card-id">
+                        Round {this.props.game.round} <span aria-hidden="true">·</span> Game {this.props.game.gameno}
+                    </span>
+                    <div className="game-card-header-actions">
+                        {this.props.tableNumber !== undefined && (
+                            <span className="game-table-number" title={`Assigned to table ${this.props.tableNumber}`}>
+                                Table {this.props.tableNumber}
+                            </span>
+                        )}
+                        {!isCompleted && (
+                            <button
+                                type="button"
+                                className="game-progress-button"
+                                aria-label={`Round ${this.props.game.round}, game ${this.props.game.gameno}: ${progressAction}`}
+                                title={this.props.game.isPlaying ? "Stop match" : "Mark match in progress"}
+                                aria-pressed={this.props.game.isPlaying}
+                                disabled={this.props.readOnly}
+                                onClick={this.onProgressToggle}
+                            >
+                                <ProgressIcon aria-hidden="true" focusable="false" />
+                            </button>
+                        )}
+                    </div>
                 </div>
-                {this.renderGridboxRight()}
+                {this.renderPlayerRows()}
             </div>
         )
     }

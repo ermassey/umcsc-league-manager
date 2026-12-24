@@ -1,10 +1,18 @@
 import Game from "./Game"
 import {Player} from "./Player"
 
+type PlayerRoundState = {
+    gamessincebye: number;
+    inrounds: boolean[];
+    byes: (boolean | null)[];
+}
+
 class Round {
     games: Game[] = [];
     bye: Player | null = null;
     number: number;
+    playerStateBefore: Record<number, PlayerRoundState> | null = null;
+    playerGameSinceByeAfter: Record<number, number> | null = null;
 
     constructor(number: number) {
         this.number = number;
@@ -42,3 +50,4 @@ class Round {
 }
 
 export default Round
+export type {PlayerRoundState};

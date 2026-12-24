@@ -1,0 +1,222 @@
+.settings-screen {
+    box-sizing: border-box;
+    min-height: 100%;
+    padding: 90px 24px 24px;
+    overflow-y: auto;
+}
+
+.settings-screen h1 {
+    margin: 0 0 20px;
+}
+
+.settings-section {
+    max-width: 760px;
+    padding: 20px;
+    border-radius: 4px;
+    background: white;
+}
+
+.settings-section+.settings-section {
+    margin-top: 16px;
+}
+
+.settings-section h2 {
+    margin-top: 0;
+}
+
+.settings-choice-fieldset {
+    margin: 18px 0;
+    padding: 0;
+    border: 0;
+}
+
+.settings-choice-fieldset legend {
+    margin-bottom: 8px;
+    padding: 0;
+    font-weight: 600;
+}
+
+.settings-choice-grid {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.settings-choice-grid button {
+    box-sizing: border-box;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 58px;
+    height: 58px;
+    margin: 2px;
+    padding: 4px;
+    border: 2px solid #aaa;
+    border-radius: 4px;
+    background-color: white;
+    cursor: pointer;
+}
+
+.settings-choice-grid button.selected {
+    outline: 3px solid var(--theme-primary, #660099);
+    outline-offset: 2px;
+}
+
+.settings-choice-grid button:focus-visible {
+    outline: 3px solid #ffcc33;
+    outline-offset: 3px;
+}
+
+.settings-choice-grid button.settings-logo-choice {
+    width: 116px;
+    height: 76px;
+}
+
+.settings-logo-choice img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.settings-toggle,
+.pool-table-settings-list li>label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.dynamic-pairing-setting {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.dynamic-pairing-help {
+    position: relative;
+    display: inline-flex;
+}
+
+.dynamic-pairing-help-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #555;
+    cursor: help;
+}
+
+.dynamic-pairing-help-button svg {
+    width: 18px;
+    height: 18px;
+}
+
+.dynamic-pairing-help-button:focus-visible {
+    outline: 2px solid var(--theme-primary, #660099);
+    outline-offset: 2px;
+}
+
+.dynamic-pairing-tooltip {
+    position: absolute;
+    z-index: 20;
+    bottom: calc(100% + 8px);
+    left: 0;
+    width: min(340px, calc(100vw - 72px));
+    padding: 12px;
+    border-radius: 4px;
+    background: #222;
+    color: white;
+    font-size: 13px;
+    line-height: 1.45;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease;
+}
+
+.dynamic-pairing-help:hover .dynamic-pairing-tooltip,
+.dynamic-pairing-help:focus-within .dynamic-pairing-tooltip {
+    visibility: visible;
+    opacity: 1;
+}
+
+.settings-experimental-warning {
+    margin: 4px 0 18px 27px;
+    color: #8a4b00;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.settings-toggle input,
+.pool-table-settings-list input[type="checkbox"] {
+    width: auto;
+    height: auto;
+    margin: 0;
+}
+
+.pool-table-add-form {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 18px 0;
+}
+
+.pool-table-add-form input,
+.pool-table-settings-list input[type="number"] {
+    box-sizing: border-box;
+    width: 90px;
+    height: 36px;
+    margin: 0;
+    padding: 6px;
+    border: 1px solid #888;
+    border-radius: 3px;
+}
+
+.pool-table-add-form button,
+.pool-table-settings-list button {
+    width: auto;
+    height: 36px;
+    margin: 0;
+    padding: 0 12px;
+    cursor: pointer;
+}
+
+.pool-table-settings-list {
+    display: grid;
+    gap: 8px;
+    padding: 0;
+    list-style: none;
+}
+
+.pool-table-settings-list li {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 10px;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+}
+
+.table-occupied-label {
+    color: #8a4b00;
+    font-weight: 700;
+}
+
+.pool-table-settings-list button:disabled {
+    background-color: #ddd;
+    color: #666;
+    cursor: not-allowed;
+}
+
+.settings-error {
+    padding: 10px;
+    border-left: 4px solid #b00020;
+    background: #ffe3e6;
+}

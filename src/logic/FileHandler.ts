@@ -1,5 +1,6 @@
 import {IPlayer} from './Player';
 import {IWeek} from "./Week";
+import {parseAppSettings, type AppSettings} from "./AppSettings";
 
 async function getPlayerJSON(): Promise<IPlayer[] | null> {
     var jsonData: BufferSource | null = null;
@@ -52,4 +53,13 @@ async function getBackupJSON(): Promise<IWeek | null> {
     return null
 }
 
-export {getPlayerJSON, getBackupJSON}
+async function getAppSettings(): Promise<AppSettings | null> {
+    const jsonData = await window.filesys.loadSettings();
+    if (jsonData === null) {
+        return null;
+    }
+
+    return parseAppSettings(new TextDecoder().decode(jsonData));
+}
+
+export {getPlayerJSON, getBackupJSON, getAppSettings}

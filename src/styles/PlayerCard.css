@@ -8,22 +8,77 @@
     margin-top: 5px;
     padding: 5px;
     border-radius: 2px;
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     background-color: white;
 }
 
-.pl-name {
+.pl-name-window {
+    grid-column: 1;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.pl-name-text {
+    display: inline-block;
     font-weight: 500;
-    min-width: 140px;
+    white-space: nowrap;
+}
+
+.pl-name-text.is-overflowing {
+    animation: player-name-scroll var(--scroll-duration) linear infinite alternate;
+}
+
+@keyframes player-name-scroll {
+    from {
+        transform: translateX(0);
+    }
+    to {
+        transform: translateX(var(--scroll-distance));
+    }
 }
 
 .spacer {
     flex-grow: 10;
 }
 
+.pl-middle-controls {
+    grid-column: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+}
+
+.pl-move-controls {
+    display: flex;
+    flex: 0 0 auto;
+}
+
+.pl-move-button {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    margin: 0 1px;
+    border: 1px solid rgb(160, 160, 160);
+    border-radius: 2px;
+    background-color: rgb(245, 245, 245);
+    cursor: pointer;
+}
+
+.pl-move-button:hover {
+    background-color: rgb(220, 220, 220);
+}
+
 .pl-score {
     margin-right: 5px;
+}
+
+.pl-elo {
+    grid-column: 3;
+    justify-self: end;
+    white-space: nowrap;
 }
 
 .tag {

@@ -5,7 +5,7 @@ const BRUTEFORCEAFTER = 8;
 const EARLYREPEATCONST = 0.1;
 const EARLYREPEATFACTOR = 10;
 
-const BYEDISALLOWLIST: Number[] = []
+const BYEDISALLOWLIST: number[] = []
 
 /**
  * Information used when generating a round
@@ -305,13 +305,13 @@ class RankedRoundGenerator extends RoundGenerator {
         }
 
         // The matchup matrix contains the penalty for each game
-        let matrix = this.generateMatchupMatrix(players);
-
         // Until we reach the enumeration stage (recommended: 8), select the best match available
         // (the lowest score), create the game, remove the players from the list and regenerate the matrix
         while (players.length > BRUTEFORCEAFTER) {
-            matrix = this.generateMatchupMatrix(players)
+            const matrix = this.generateMatchupMatrix(players)
             let match = this.selectBestMatch(matrix);
+            this.week.players.incrementGSBforPlayerID(match[0]);
+            this.week.players.incrementGSBforPlayerID(match[1]);
             newRound.createGame([this.week.players.getPlayerFromID(match[0]), this.week.players.getPlayerFromID(match[1])])
             players = players.filter(p => !match.includes(p.id))
         }
@@ -319,7 +319,7 @@ class RankedRoundGenerator extends RoundGenerator {
         let matches: number[][] | null;
 
         // Once the greedy stage has been assigned, enumerate the rest of the possible combinations
-        matrix = this.generateMatchupMatrix(players);
+        const matrix = this.generateMatchupMatrix(players);
         [, matches] = this.recursePossibleMatches([], [...players], 0, matrix)
         
         // Create games based on the matches 
@@ -437,7 +437,7 @@ class RankedRoundGenerator extends RoundGenerator {
             throw new Error("Odd number of players in recursion")
         }
 
-        var currmatches: number[][] | null = [];
+        var currmatches: number[][] | null;
         var currbestmatches: number[][] = [];
         var currval = val;
         var currbestval = 9999999;

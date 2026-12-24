@@ -1,6 +1,6 @@
 import Game from './Game';
-import Round from './Round';
-import {MembershipType, Player} from './Player';
+import Round, {PlayerRoundState} from './Round';
+import {MembershipType, Player, PlayingState} from './Player';
 import PlayerList from './PlayerList';
 import {RankedRoundGenerator, RandomRoundGenerator} from './RoundGenerator';
 
@@ -10,6 +10,8 @@ interface IWeek {
     nextround: number;
     players: {"players": Player[]};
     finished: boolean;
+    finalized?: boolean;
+    scoringLog?: string | null;
     saved: boolean;
 }
 
@@ -19,6 +21,8 @@ class Week {
     nextround: number = 1;
     players: PlayerList;
     finished: boolean;
+    finalized: boolean;
+    scoringLog: string | null;
     saved: boolean;
     
 
@@ -26,6 +30,8 @@ class Week {
         this.date = new Date();
         this.rounds = [];
         this.finished = false;
+        this.finalized = false;
+        this.scoringLog = null;
         this.saved = false;
         if (playerList) {
             this.players = playerList;
@@ -82,18 +88,7 @@ class Week {
      * @returns Round with randomly generated games
      */
     generateInitialRound() {
-        // Generate the initial round, with players randomly matched
-        var rg = new RandomRoundGenerator(this);
-        const round = rg.generate();
-        this.nextround++;
-
-        if (round.bye) {
-            this.players.setRoundPlayerInfo(round.bye.id)
-        } else {
-            this.players.setRoundPlayerInfo()
-        }
-
-        return round
+        return this.generateRound(() => new RandomRoundGenerator(this).generate());
     }
 
     /**
@@ -101,18 +96,325 @@ class Week {
      * @returns Round with generated games as per algorithm
      */
     generateNextRound(): Round {
-        // Use a round generator to generate a new round
-        var rg = new RankedRoundGenerator(this);
-        const round = rg.generate()
-        this.nextround++;
+        return this.generateRound(() => new RankedRoundGenerator(this).generate());
+    }
 
-        if (round.bye) {
-            this.players.setRoundPlayerInfo(round.bye.id)
-        } else {
-            this.players.setRoundPlayerInfo()
+    private generateRound(generate: () => Round): Round {
+        const playerStateBefore = this.capturePlayerRoundState();
+        try {
+            const round = generate();
+            this.players.setRoundPlayerInfo(round.bye?.id);
+            round.playerStateBefore = playerStateBefore;
+            round.playerGameSinceByeAfter = {};
+            for (const player of this.players.getPlayers()) {
+                round.playerGameSinceByeAfter[player.id] = player.gamessincebye;
+            }
+            this.nextround++;
+            return round;
+        } catch (error) {
+            this.restorePlayerRoundState(playerStateBefore);
+            throw error;
+        }
+    }
+
+    private capturePlayerRoundState(): Record<number, PlayerRoundState> {
+        const state: Record<number, PlayerRoundState> = {};
+        for (const player of this.players.getPlayers()) {
+            state[player.id] = {
+                gamessincebye: player.gamessincebye,
+                inrounds: [...player.inrounds],
+                byes: [...player.byes]
+            };
+        }
+        return state;
+    }
+
+    private restorePlayerRoundState(state: Record<number, PlayerRoundState>): void {
+        for (const player of this.players.getPlayers()) {
+            const previousState = state[player.id];
+            if (previousState) {
+                player.gamessincebye = previousState.gamessincebye;
+                player.inrounds = [...previousState.inrounds];
+                player.byes = [...previousState.byes];
+            }
+        }
+    }
+
+    setPlayerPlayingState(
+        playerID: number,
+        state: PlayingState,
+        dynamicMatchPairing: boolean,
+        confirmInProgressRemoval = false
+    ): boolean {
+        const player = this.players.getPlayerFromID(playerID);
+        const becameActive = player.playingState !== PlayingState.PLAYING &&
+            state === PlayingState.PLAYING;
+        if (player.playingState === state) {
+            return true;
         }
 
-        return round
+        const leavingActive = player.playingState === PlayingState.PLAYING &&
+            state !== PlayingState.PLAYING;
+        if (dynamicMatchPairing && leavingActive && !this.finalized &&
+            !this.removePlayerFromCurrentRound(player, confirmInProgressRemoval)) {
+            return false;
+        }
+
+        player.playingState = state;
+        if (dynamicMatchPairing && becameActive && !this.finalized) {
+            this.addLateActivePlayerToCurrentRound(player);
+        }
+        return true;
+    }
+
+    private removePlayerFromCurrentRound(player: Player, confirmInProgressRemoval: boolean): boolean {
+        if (this.rounds.length === 0) {
+            return true;
+        }
+
+        const round = this.rounds[this.rounds.length - 1];
+        const playerGames = round.games.filter(game =>
+            game.players.some(gamePlayer => gamePlayer.id === player.id)
+        );
+        const isByePlayer = round.bye?.id === player.id;
+        if (playerGames.length === 0 && !isByePlayer) {
+            return true;
+        }
+
+        if (playerGames.some(game => game.isFinished())) {
+            return true;
+        }
+        const needsConfirmation = playerGames.some(game =>
+            game.isPlaying || game.scores.some(score => score !== null)
+        );
+        if (needsConfirmation && !confirmInProgressRemoval) {
+            return false;
+        }
+
+        const roundIndex = round.number - 1;
+        const oldBye = round.bye;
+        const affectedPlayers = new Map<number, Player>([[player.id, player]]);
+        for (const game of playerGames) {
+            for (const gamePlayer of game.players) {
+                const currentPlayer = this.players.getPlayerFromID(gamePlayer.id);
+                affectedPlayers.set(currentPlayer.id, currentPlayer);
+            }
+        }
+        if (oldBye && oldBye.id !== player.id) {
+            const byePlayer = this.players.getPlayerFromID(oldBye.id);
+            affectedPlayers.set(byePlayer.id, byePlayer);
+        }
+        for (const affectedPlayer of affectedPlayers.values()) {
+            this.captureLateRoundPlayerState(round, affectedPlayer, roundIndex);
+        }
+
+        const removedGameCounts = new Map<number, number>();
+        const orphanedPlayerIds = new Set<number>();
+        for (const game of playerGames) {
+            game.isPlaying = false;
+            game.assignedTableId = null;
+            const opponent = game.players.find(gamePlayer => gamePlayer.id !== player.id);
+            if (opponent) {
+                orphanedPlayerIds.add(opponent.id);
+            }
+            for (const gamePlayer of game.players) {
+                removedGameCounts.set(
+                    gamePlayer.id,
+                    (removedGameCounts.get(gamePlayer.id) ?? 0) + 1
+                );
+            }
+        }
+
+        round.games = round.games.filter(game => !playerGames.includes(game));
+        if (oldBye && oldBye.id !== player.id) {
+            orphanedPlayerIds.add(oldBye.id);
+        }
+        round.bye = null;
+
+        const orphanedPlayers = [...orphanedPlayerIds]
+            .filter(id => id !== player.id)
+            .map(id => this.players.getPlayerFromID(id));
+        let nextGameNumber = round.getHighestGameNo() + 1;
+        for (let index = 0; index + 1 < orphanedPlayers.length; index += 2) {
+            round.addGame(new Game(
+                [orphanedPlayers[index], orphanedPlayers[index + 1]],
+                round.number,
+                nextGameNumber++
+            ));
+        }
+        if (orphanedPlayers.length % 2 === 1) {
+            round.bye = orphanedPlayers[orphanedPlayers.length - 1];
+        }
+
+        const roundParticipants = new Set<number>();
+        for (const game of round.games) {
+            for (const gamePlayer of game.players) {
+                roundParticipants.add(gamePlayer.id);
+            }
+        }
+        if (round.bye) {
+            roundParticipants.add(round.bye.id);
+        }
+        for (const participantID of roundParticipants) {
+            this.players.setPlayerRoundInfo(
+                participantID,
+                roundIndex,
+                true,
+                round.bye ? participantID === round.bye.id : null
+            );
+        }
+        this.players.setPlayerRoundInfo(player.id, roundIndex, false, null);
+
+        for (const [affectedID, affectedPlayer] of affectedPlayers) {
+            const gameCount = round.games.filter(game =>
+                game.players.some(gamePlayer => gamePlayer.id === affectedID)
+            ).length;
+            const previousState = round.playerStateBefore?.[affectedID];
+            if (round.bye?.id === affectedID) {
+                this.players.resetGSBforPlayerID(affectedID);
+            } else if (previousState) {
+                affectedPlayer.gamessincebye = previousState.gamessincebye + gameCount;
+            } else {
+                const removedCount = removedGameCounts.get(affectedID) ?? 0;
+                affectedPlayer.gamessincebye = Math.max(
+                    0,
+                    affectedPlayer.gamessincebye - removedCount + gameCount
+                );
+            }
+        }
+        this.updateLateRoundGameSinceBye(round, ...affectedPlayers.values());
+        if (orphanedPlayers.length >= 2) {
+            this.finished = false;
+        }
+        return true;
+    }
+
+    private addLateActivePlayerToCurrentRound(player: Player): void {
+        if (this.rounds.length === 0) {
+            return;
+        }
+
+        const round = this.rounds[this.rounds.length - 1];
+        if (round.games.some(game => game.players.some(gamePlayer => gamePlayer.id === player.id)) ||
+            round.bye?.id === player.id) {
+            return;
+        }
+
+        const roundIndex = round.number - 1;
+        if (round.bye) {
+            const byePlayer = this.players.getPlayerFromID(round.bye.id);
+            this.captureLateRoundPlayerState(round, player, roundIndex);
+            this.captureLateRoundPlayerState(round, byePlayer, roundIndex);
+
+            round.bye = null;
+            round.addGame(new Game([byePlayer, player], round.number, round.getHighestGameNo() + 1));
+            this.players.setPlayerRoundInfo(byePlayer.id, roundIndex, true, false);
+            this.players.setPlayerRoundInfo(player.id, roundIndex, true, false);
+            this.updatePlayerGamesSinceBye(round, byePlayer);
+            this.updatePlayerGamesSinceBye(round, player);
+            this.finished = false;
+            return;
+        }
+
+        this.captureLateRoundPlayerState(round, player, roundIndex);
+        for (const game of round.games) {
+            for (const gamePlayer of game.players) {
+                const roundPlayer = this.players.getPlayerFromID(gamePlayer.id);
+                this.captureLateRoundPlayerState(round, roundPlayer, roundIndex);
+                this.players.setPlayerRoundInfo(roundPlayer.id, roundIndex, true, false);
+            }
+        }
+
+        round.bye = player;
+        this.players.setPlayerRoundInfo(player.id, roundIndex, true, true);
+        this.players.resetGSBforPlayerID(player.id);
+        this.updateLateRoundGameSinceBye(round, player);
+    }
+
+    private captureLateRoundPlayerState(round: Round, player: Player, roundIndex: number): void {
+        while (player.inrounds.length < roundIndex) {
+            player.inrounds.push(false);
+        }
+        while (player.byes.length < roundIndex) {
+            player.byes.push(null);
+        }
+
+        if (round.playerStateBefore && round.playerStateBefore[player.id] === undefined) {
+            round.playerStateBefore[player.id] = {
+                gamessincebye: player.gamessincebye,
+                inrounds: [...player.inrounds],
+                byes: [...player.byes]
+            };
+        }
+        if (round.playerGameSinceByeAfter &&
+            round.playerGameSinceByeAfter[player.id] === undefined) {
+            round.playerGameSinceByeAfter[player.id] = player.gamessincebye;
+        }
+    }
+
+    private updatePlayerGamesSinceBye(round: Round, player: Player): void {
+        const roundGames = round.games.filter(game =>
+            game.players.some(gamePlayer => gamePlayer.id === player.id)
+        );
+        const previousState = round.playerStateBefore?.[player.id];
+        if (round.bye?.id === player.id) {
+            this.players.resetGSBforPlayerID(player.id);
+        } else if (previousState) {
+            player.gamessincebye = previousState.gamessincebye + roundGames.length;
+        } else {
+            this.players.incrementGSBforPlayerID(player.id);
+        }
+        if (round.playerGameSinceByeAfter) {
+            round.playerGameSinceByeAfter[player.id] = player.gamessincebye;
+        }
+    }
+
+    private updateLateRoundGameSinceBye(round: Round, ...players: Player[]): void {
+        if (!round.playerGameSinceByeAfter) {
+            return;
+        }
+        for (const player of players) {
+            round.playerGameSinceByeAfter[player.id] = player.gamessincebye;
+        }
+    }
+
+    canCancelCurrentRound(): boolean {
+        if (this.finalized || this.rounds.length === 0) {
+            return false;
+        }
+        const currentRound = this.rounds[this.rounds.length - 1];
+        return currentRound.playerStateBefore !== null &&
+            currentRound.playerGameSinceByeAfter !== null;
+    }
+
+    cancelCurrentRound(): Round | null {
+        if (!this.canCancelCurrentRound()) {
+            return null;
+        }
+
+        const currentRound = this.rounds[this.rounds.length - 1];
+        const previousState = currentRound.playerStateBefore;
+        const generatedState = currentRound.playerGameSinceByeAfter;
+        if (previousState === null || generatedState === null) {
+            return null;
+        }
+
+        for (const player of this.players.getPlayers()) {
+            const stateBefore = previousState[player.id];
+            const generatedValue = generatedState[player.id];
+            if (stateBefore) {
+                if (generatedValue !== undefined && player.gamessincebye === generatedValue) {
+                    player.gamessincebye = stateBefore.gamessincebye;
+                }
+                player.inrounds = [...stateBefore.inrounds];
+                player.byes = [...stateBefore.byes];
+            }
+        }
+
+        this.rounds.pop();
+        this.nextround = currentRound.number;
+        this.finished = false;
+        return currentRound;
     }
 
     /**
@@ -141,7 +443,7 @@ class Week {
      * 1 point for beating a player with a lower ELO than you
      * 1 point + (ELO difference / 5) for beating a player with a higher ELO than you
      * 
-     * 0.5 for taking a bye in a round
+     * 1 point for taking a bye in a round
      * 1 per week for any player who has played a game 
      * 
      * The function returns a string for writing to file, containing all scoring decisions.
@@ -149,7 +451,33 @@ class Week {
      * 
      * @returns scoring log string, for saving to file
      */
-    calculateRankings(final?: boolean) {
+    getLiveRankings(): Player[] {
+        const sortPlayers = (players: Player[]) => [...players].sort((playerA, playerB) =>
+            playerB.currentelo - playerA.currentelo || playerA.name.localeCompare(playerB.name)
+        );
+
+        if (this.finalized) {
+            return sortPlayers(this.players.getPlayers().map(player => ({...player})));
+        }
+
+        const previewPlayers = new PlayerList(this.players.getPlayers().map(player => ({
+            id: player.id,
+            name: player.name,
+            startingelo: player.startingelo,
+            member: player.member,
+            ap3: player.ap3,
+            played: player.played,
+            wins: player.wins,
+            gamessincebye: player.gamessincebye
+        })));
+        const previewWeek = new Week(previewPlayers);
+        previewWeek.rounds = this.rounds;
+        previewWeek.calculateRankings(false, false);
+
+        return sortPlayers(previewPlayers.getPlayers());
+    }
+
+    calculateRankings(final?: boolean, logToConsole = true) {
         var currentElo: Map<number, number> = new Map<number, number>();    // Tracks changing ELO live during the round
         var frozenElo: Map<number, number>;                                 // Holds state of ELO before every round
 
@@ -186,10 +514,12 @@ class Week {
             *   1 point per week for playing */
 
             if (round.bye) { // Handle the bye player (if present first)
-                const byeElo = currentElo.get(round.bye.id); // Give the bye player half a point
+                const byeElo = currentElo.get(round.bye.id);
                 if (byeElo !== undefined) {  
                     currentElo.set(round.bye.id, byeElo + 1)
-                    console.log(`${round.bye.name} (${byeElo}) received 1 for a bye`)
+                    if (logToConsole) {
+                        console.log(`${round.bye.name} (${byeElo}) received 1 for a bye`)
+                    }
                     scoringlog = scoringlog + `\n${round.bye.name} (${byeElo}) received 1 for a bye`
                 } else {
                     throw new Error("Player not in ELO ranking during ranking calculation")
@@ -224,7 +554,9 @@ class Week {
                     p1.wins += 1;
 
                     // Print and add to scoring log
-                    console.log(`${game.players[0].name} (${p1Elo}) beat ${game.players[1].name} (${p2Elo}) for a ranking gain of ${parseFloat(((rankDiff / 5) + 1).toPrecision(5))}`)
+                    if (logToConsole) {
+                        console.log(`${game.players[0].name} (${p1Elo}) beat ${game.players[1].name} (${p2Elo}) for a ranking gain of ${parseFloat(((rankDiff / 5) + 1).toPrecision(5))}`)
+                    }
                     scoringlog = scoringlog + `\n${game.players[0].name} (${p1Elo}) beat ${game.players[1].name} (${p2Elo}) for a ranking gain of ${parseFloat(((rankDiff / 5) + 1).toPrecision(5))}`
                 } 
                 else {                                // Second player (p2) won
@@ -235,7 +567,9 @@ class Week {
                     // Increment win total
                     p2.wins += 1;
 
-                    console.log(`${game.players[1].name} (${p2Elo}) beat ${game.players[0].name} (${p1Elo}) for a ranking gain of ${parseFloat(((rankDiff / 5) + 1).toPrecision(5))}`)
+                    if (logToConsole) {
+                        console.log(`${game.players[1].name} (${p2Elo}) beat ${game.players[0].name} (${p1Elo}) for a ranking gain of ${parseFloat(((rankDiff / 5) + 1).toPrecision(5))}`)
+                    }
                     scoringlog = scoringlog + `\n${game.players[1].name} (${p2Elo}) beat ${game.players[0].name} (${p1Elo}) for a ranking gain of ${parseFloat(((rankDiff / 5) + 1).toPrecision(5))}`
                 }
                     
@@ -252,6 +586,7 @@ class Week {
             }
         }
         if (final) {
+            this.scoringLog = scoringlog;
             window.filesys.savePlayerFile(this.players.getJSON())
         }
         return scoringlog;
@@ -269,9 +604,9 @@ class Week {
      * Returns a CSV representation of the current leaderboard
      * @returns CSV representation of the current leaderboard
      */
-    getCSVRankings(): String {
+    getCSVRankings(): string {
         var csvdata = " ,Name,Played,Wins,W/L,Points,+/-\n";
-        var players = this.players.getPlayers();
+        var players = [...this.players.getPlayers()];
 
         let prevScore = -1;
         let place = 0;
@@ -312,7 +647,7 @@ class Week {
      */
     getJSON() {
         // Filters out properties which shouldn't be saved.
-        const replacer = (key: string, value: any) => {
+        const replacer = (key: string, value: unknown): unknown => {
             if (["currentelo", "inrounds", "byes", "playingState"].includes(key)) {
                 return undefined;
             }

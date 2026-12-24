@@ -194,6 +194,18 @@ class PlayerList {
         }
     }
 
+    setPlayerRoundInfo(id: number, roundIndex: number, inRound: boolean, takingBye: boolean | null) {
+        const player = this.players[this.getIndexFromID(id)];
+        while (player.inrounds.length <= roundIndex) {
+            player.inrounds.push(false);
+        }
+        while (player.byes.length <= roundIndex) {
+            player.byes.push(null);
+        }
+        player.inrounds[roundIndex] = inRound;
+        player.byes[roundIndex] = takingBye;
+    }
+
     incrementGSBforPlayerID(id: number) {
         this.players[this.getIndexFromID(id)].gamessincebye++;
     }
@@ -217,7 +229,7 @@ class PlayerList {
      * @returns JSON string representation of players.
      */
     getJSON() {
-        const replacer = (key: string, value: any) => {
+        const replacer = (key: string, value: unknown): unknown => {
             if (["currentelo", "inrounds", "byes", "playingState", "seed"].includes(key)) {
                 return undefined;
             }

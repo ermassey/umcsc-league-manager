@@ -1,12 +1,52 @@
 .gridbox {
+    box-sizing: border-box;
     background-color: rgb(255, 255, 255);
     margin: 10px;
     width: 250px;
     height: 70px;
     display: flex;
+    position: relative;
     border-radius: 3px;
     border-left: 5px solid rgb(255, 255, 255);
  }
+
+@property --game-progress-angle {
+    syntax: "<angle>";
+    initial-value: 0deg;
+    inherits: false;
+}
+
+@keyframes game-progress-outline-spin {
+    to {
+        --game-progress-angle: 360deg;
+    }
+}
+
+.gridbox.in-progress::before {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    z-index: 1;
+    box-sizing: border-box;
+    padding: 3px;
+    border-radius: 6px;
+    background: conic-gradient(
+        from var(--game-progress-angle),
+        transparent 0deg 260deg,
+        #20a34a 300deg 360deg
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    animation: game-progress-outline-spin 1.5s linear infinite;
+    animation-delay: var(--game-progress-animation-delay, 0ms);
+}
+
+.gridbox.completed {
+    outline: 2px solid #20a34a;
+    outline-offset: 1px;
+}
 
  .byebox {
      height: 40px;
@@ -22,74 +62,27 @@
      margin-right: 3px;
  }
 
- .playing {
-    border-left: 5px solid rgb(255, 0, 0);
-}
-
-.gridbox-left {
+.game-progress-button {
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    /* width: 15px; */
-}
-
-.gridbox-gameno {
-    text-align: center;
-    width: 2ch;
-    margin: 5px 0 5px 5px;
-    font-weight: 300;
+    width: 28px;
+    min-width: 28px;
+    height: 24px;
+    margin: 0 0 3px;
+    padding: 0;
+    border: 0;
+    background-color: transparent;
+    color: #16833b;
     font-size: 12px;
-    line-height: 11px;
-    color: rgb(97, 93, 93);
+    cursor: pointer;
 }
 
-
-.gridbox-right {
-    width: 100%;
-    display: flex;
-    justify-content: space-evenly;
-    flex-direction: column;
+.game-progress-button[aria-pressed="true"] {
+    color: #b00020;
 }
 
-.gridbox-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    height: 20px;
-}
-
-.gridbox-row span {
-    margin-left: 10px;
-    display: inline-block;
-    text-align: middle;
-}
-
-.name {
-    /* font-weight: ; */
-    margin-left: 2px;
-    vertical-align: middle;
-}
-
-.score {
-    margin-right: 10px;
-    text-justify: right;
-}
-
-.winner {
-    font-weight: bold;
-}
-
-/* TODO: Sort the box sizing out */
-
-.scoreinput {
-    height: 15px;
-    width: 15px;
-    font-family: 'IBM Plex Sans Thai Looped', sans-serif;
-    border: 1px solid rgb(220, 220, 220);
-    border-radius: 2px;
-    margin: 0 5px;
-    text-align: center;
-
-
+.game-progress-button:disabled {
+    color: rgb(90, 90, 90);
+    cursor: not-allowed;
 }
